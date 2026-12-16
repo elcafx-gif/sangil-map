@@ -107,6 +107,9 @@ button:focus-visible,input:focus-visible,label:focus-visible{outline:3px solid v
 .steps li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start;background:rgba(255,255,255,.07);border-radius:14px;padding:12px}
 .steps li::before{content:counter(s);width:34px;height:34px;border-radius:50%;background:#eef5f0;color:var(--forest);font-weight:800;display:grid;place-items:center}
 .note{font-size:14px;color:#b5cbbd}
+.pick{position:relative;overflow:hidden}
+.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer;margin:0;padding:0}
+.pick:focus-within{outline:3px solid #fff;outline-offset:3px}
 #prog{display:grid;gap:8px}
 #progBar{height:12px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden}
 #progBar i{display:block;height:100%;width:0;background:var(--trail);transition:width .2s}
@@ -124,14 +127,14 @@ button:focus-visible,input:focus-visible,label:focus-visible{outline:3px solid v
       <li><span>아래 버튼을 눌러 그 파일을 고르면 지도(약 10MB)를 폰에 저장해요.</span></li>
       <li><span>위치 권한을 물으면 <b>허용</b>을 눌러주세요.</span></li>
     </ol>
-    <label class="big" for="zip" id="zipLabel" tabindex="0">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
+    <div class="big pick">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
       지도 묶음 불러오기
-    </label>
-    <input id="zip" type="file" accept=".zip,application/zip" class="hide">
+      <input id="zip" type="file" accept=".zip,application/zip" aria-label="지도 묶음 불러오기">
+    </div>
     <div id="prog" class="hide"><div id="progBar"><i></i></div><div id="progTxt">준비 중</div></div>
     <div id="wErr" class="err hide"></div>
-    <p class="note">지도 저작권은 국립공원공단에 있어요. 개인 산행용으로만 쓰고, 탐방로 통제와 입산 시간은 출발 전에 공단 누리집에서 확인하세요.</p>
+    <p class="note">앱 버전 3 · 지도 저작권은 국립공원공단에 있어요. 개인 산행용으로만 쓰고, 탐방로 통제와 입산 시간은 출발 전에 공단 누리집에서 확인하세요.</p>
   </div>
 </section>
 
@@ -156,7 +159,7 @@ button:focus-visible,input:focus-visible,label:focus-visible{outline:3px solid v
     <dl id="shDl"></dl>
     <div class="row">
       <a class="btn primary" href="https://www.knps.or.kr/front/portal/safe/acsCtrList.do?menuNo=8000340" target="_blank" rel="noopener">탐방로 통제정보 보기</a>
-      <label class="btn" for="zip2">지도 다시 불러오기</label><input id="zip2" type="file" accept=".zip,application/zip" class="hide">
+      <div class="btn pick">지도 다시 불러오기<input id="zip2" type="file" accept=".zip,application/zip" aria-label="지도 다시 불러오기"></div>
       <button class="btn danger" id="bClear">지도 지우기</button>
     </div>
     <div class="sos">위급할 때는 <b>119</b>에 전화하세요. 위치를 알릴 때는 아래 좌표를 불러주면 돼요.<div id="shCoord" style="margin-top:6px;font-weight:700;font-variant-numeric:tabular-nums"></div></div>

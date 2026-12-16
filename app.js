@@ -57,7 +57,7 @@ async function importZip(file) {
   $('wErr').classList.add('hide');
   if (!file) return;
   try {
-    setProg(0.02, '파일 읽는 중…');
+    setProg(0.02, `파일 읽는 중… ${file.name} (${(file.size / 1048576).toFixed(1)}MB)`);
     const buf = new Uint8Array(await file.arrayBuffer());
     setProg(0.08, '압축 푸는 중…');
     const files = fflate.unzipSync(buf);
@@ -87,9 +87,8 @@ async function importZip(file) {
     showErr('불러오지 못했어요: ' + (e && e.message ? e.message : e) + ' 저장 공간이 부족하면 다른 앱 데이터를 정리한 뒤 다시 시도해 주세요.');
   }
 }
-$('zip').addEventListener('change', e => importZip(e.target.files[0]));
-$('zip2').addEventListener('change', e => { closeSheet(); showWelcome(); importZip(e.target.files[0]); });
-$('zipLabel').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('zip').click(); } });
+$('zip').addEventListener('change', e => { importZip(e.target.files[0]); e.target.value = ''; });
+$('zip2').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; closeSheet(); showWelcome(); importZip(f); });
 
 function showWelcome() {
   $('welcome').classList.remove('hide');
@@ -334,6 +333,7 @@ function openSheet() {
     ['안내지도 정확도', man.accuracy && man.accuracy.annae],
     ['약도 정확도', man.accuracy && man.accuracy.sanhaeng],
     ['저장 크기', man.bytes ? (man.bytes / 1048576).toFixed(1) + 'MB' : '-'],
+    ['앱 버전', '3'],
     ['안내', man.notice]
   ];
   const dl = $('shDl'); dl.textContent = '';
@@ -367,7 +367,16 @@ function startDemo() {
 }
 
 /* ---------- boot ---------- */
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // a new version took over: reload once so the fresh files are used (skip while importing)
+    if (!hadController || reloading || !$('prog').classList.contains('hide')) return;
+    reloading = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 idbGet('meta', 'manifest').then(m => {
   if (m && m.layers) { man = m; startMap(); }
   else showWelcome();
