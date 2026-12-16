@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>산길지도</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d4d36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="산길지도">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+:root{--forest:#1d4d36;--forest2:#2c6a4b;--paper:#fbfaf6;--ink:#17231c;--muted:#5d6b62;--trail:#e0712c;--gps:#1a73e8;--line:rgba(23,35,28,.12);
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#e9e7df;color:var(--ink);
+font:16px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible,label:focus-visible{outline:3px solid var(--trail);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#map{position:fixed;inset:0;background:#e9e7df}
+.leaflet-container{font:inherit;background:#e9e7df}
+.leaflet-control-attribution{font-size:10px;background:rgba(251,250,246,.8)!important;margin-bottom:calc(var(--sb) + 2px)!important}
+.leaflet-control-scale{margin-left:calc(var(--sl) + 12px)!important;margin-bottom:calc(var(--sb) + 104px)!important}
+.leaflet-control-scale-line{border-color:var(--ink);background:rgba(251,250,246,.85);font-size:12px;font-weight:600}
+</style>
+<div id="map" aria-label="등산 지도"></div>
+
+<style>
+#top{position:fixed;left:0;right:0;top:0;padding:calc(var(--st) + 8px) calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;z-index:900}
+.seg{pointer-events:auto;display:flex;background:var(--forest);border-radius:16px;padding:4px;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.seg button{min-height:44px;padding:0 16px;border-radius:12px;color:#d9e8de;font-weight:700;font-size:16px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--paper);color:var(--forest)}
+#blendBox{pointer-events:auto;display:flex;align-items:center;gap:10px;background:rgba(251,250,246,.95);border-radius:14px;padding:6px 14px;box-shadow:0 3px 12px rgba(0,0,0,.18);font-size:14px;font-weight:600;color:var(--muted)}
+#blend{width:min(52vw,240px);height:44px;accent-color:var(--trail)}
+</style>
+<div id="top" class="hide">
+  <div class="seg" role="group" aria-label="지도 보기">
+    <button id="mBase" aria-pressed="true">안내지도</button>
+    <button id="mMix" aria-pressed="false">겹쳐보기</button>
+    <button id="mSketch" aria-pressed="false">약도</button>
+  </div>
+  <div id="blendBox" class="hide"><label for="blend">약도 진하기</label><input id="blend" type="range" min="10" max="90" value="55"></div>
+</div>
+
+<style>
+#side{position:fixed;right:calc(var(--sr) + 10px);top:calc(var(--st) + 120px);display:flex;flex-direction:column;gap:10px;z-index:900}
+.fab{width:56px;height:56px;border-radius:18px;background:var(--paper);box-shadow:0 4px 14px rgba(0,0,0,.22);display:grid;place-items:center;color:var(--forest)}
+.fab svg{width:28px;height:28px}
+.fab[aria-pressed=true]{background:var(--forest);color:#fff}
+.fab.warn{color:#b3261e}
+</style>
+<div id="side" class="hide">
+  <button class="fab" id="bLocate" aria-pressed="false" aria-label="내 위치 따라가기">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg>
+  </button>
+  <button class="fab" id="bCompass" aria-pressed="false" aria-label="방향 표시 켜기">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 4.5 15 12h-6z" fill="#e0712c" stroke="none"/><path d="M12 19.5 9 12h6z" fill="currentColor" stroke="none" opacity=".45"/></svg>
+  </button>
+  <button class="fab" id="bWake" aria-pressed="false" aria-label="화면 켜두기">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+  </button>
+  <button class="fab" id="bInfo" aria-label="지도 정보와 설정">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg>
+  </button>
+</div>
+
+<style>
+#status{position:fixed;left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 22px);z-index:900;display:flex;justify-content:center;pointer-events:none}
+.card{pointer-events:auto;background:var(--paper);border-radius:18px;box-shadow:0 6px 22px rgba(0,0,0,.24);padding:10px 16px;display:flex;align-items:center;gap:14px;max-width:520px;width:100%}
+.dot{width:14px;height:14px;border-radius:50%;background:#9aa39d;flex:none;box-shadow:0 0 0 4px rgba(154,163,157,.25)}
+.dot.ok{background:var(--gps);box-shadow:0 0 0 4px rgba(26,115,232,.25)}
+.dot.bad{background:#b3261e;box-shadow:0 0 0 4px rgba(179,38,30,.2)}
+#stMain{font-weight:700;font-size:17px}
+#stSub{font-size:13px;color:var(--muted)}
+#stHead{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:17px;color:var(--forest)}
+#stHead small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+</style>
+<div id="status" class="hide">
+  <div class="card" role="status" aria-live="polite">
+    <span class="dot" id="stDot"></span>
+    <div><div id="stMain">위치 찾는 중</div><div id="stSub">하늘이 트인 곳에서 더 빨리 잡혀요</div></div>
+    <div id="stHead"></div>
+  </div>
+</div>
+
+<style>
+#welcome{position:fixed;inset:0;z-index:1200;background:var(--forest);color:#eef5f0;overflow:auto;padding:calc(var(--st) + 28px) calc(var(--sr) + 22px) calc(var(--sb) + 28px) calc(var(--sl) + 22px)}
+#welcome .in{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+#welcome h1{font-size:40px;line-height:1.05;margin:8px 0 0;letter-spacing:-.5px}
+#welcome p{margin:0;color:#cfe0d5}
+.ridge{height:120px;margin:4px -22px 0}
+.ridge svg{width:100%;height:100%}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;border-radius:18px;background:var(--trail);color:#fff;font-size:19px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start;background:rgba(255,255,255,.07);border-radius:14px;padding:12px}
+.steps li::before{content:counter(s);width:34px;height:34px;border-radius:50%;background:#eef5f0;color:var(--forest);font-weight:800;display:grid;place-items:center}
+.note{font-size:14px;color:#b5cbbd}
+#prog{display:grid;gap:8px}
+#progBar{height:12px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden}
+#progBar i{display:block;height:100%;width:0;background:var(--trail);transition:width .2s}
+#progTxt{font-size:15px;font-weight:700}
+.err{background:#fff2ef;color:#8c1d18;border-radius:12px;padding:10px 12px;font-size:15px}
+</style>
+<section id="welcome" class="hide">
+  <div class="in">
+    <div class="ridge" aria-hidden="true"><svg viewBox="0 0 400 120" preserveAspectRatio="none"><path d="M0 120 L0 88 L60 50 L95 70 L150 22 L190 58 L230 36 L290 78 L330 55 L400 84 L400 120Z" fill="#2c6a4b"/><path d="M0 120 L0 100 L80 76 L140 92 L200 60 L250 82 L320 70 L400 96 L400 120Z" fill="#3a7d5a"/><path d="M150 22 L163 40 L156 38 L150 46 L144 38 L138 40Z" fill="#fbfaf6"/><circle cx="230" cy="36" r="6" fill="#fff"/><circle cx="230" cy="36" r="3.6" fill="#1a73e8"/></svg></div>
+    <h1>산길지도</h1>
+    <p>국립공원 안내지도 위에 내 위치를 띄우는 오프라인 등산지도예요. 지도 묶음을 한 번 불러오면 인터넷 없이도 돼요.</p>
+    <div id="installHint" class="err hide">먼저 Safari 아래쪽 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>로 설치한 뒤, 홈 화면 아이콘으로 열어주세요. 그래야 지도가 폰에 계속 남아요.</div>
+    <ol class="steps">
+      <li><span>PC의 <b>iCloud Drive</b> 폴더에 있는 <b>bukhansan-map.zip</b>이 아이폰 '파일' 앱에도 보이는지 확인해요.</span></li>
+      <li><span>아래 버튼을 눌러 그 파일을 고르면 지도(약 10MB)를 폰에 저장해요.</span></li>
+      <li><span>위치 권한을 물으면 <b>허용</b>을 눌러주세요.</span></li>
+    </ol>
+    <label class="big" for="zip" id="zipLabel" tabindex="0">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
+      지도 묶음 불러오기
+    </label>
+    <input id="zip" type="file" accept=".zip,application/zip" class="hide">
+    <div id="prog" class="hide"><div id="progBar"><i></i></div><div id="progTxt">준비 중</div></div>
+    <div id="wErr" class="err hide"></div>
+    <p class="note">지도 저작권은 국립공원공단에 있어요. 개인 산행용으로만 쓰고, 탐방로 통제와 입산 시간은 출발 전에 공단 누리집에서 확인하세요.</p>
+  </div>
+</section>
+
+<style>
+#sheet{position:fixed;inset:0;z-index:1100;background:rgba(10,20,14,.45);display:flex;align-items:flex-end;justify-content:center}
+#sheet .pane{background:var(--paper);width:100%;max-width:560px;max-height:86vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 20px calc(var(--sb) + 20px)}
+#sheet h2{margin:0 0 4px;font-size:24px}
+#sheet dl{display:grid;grid-template-columns:7.5em 1fr;gap:8px 12px;margin:14px 0;font-size:15px}
+#sheet dt{color:var(--muted);font-weight:600}
+#sheet dd{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.btn{min-height:48px;padding:0 16px;border-radius:14px;background:#eceae3;font-weight:700;display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--forest);color:#fff}
+.btn.danger{color:#8c1d18}
+.sos{margin-top:16px;padding:12px 14px;border-radius:14px;background:#fff2ef;color:#8c1d18;font-size:15px}
+.sos b{font-size:18px}
+</style>
+<div id="sheet" class="hide" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="pane">
+    <h2 id="shTitle">지도 정보</h2>
+    <div id="shName" style="color:var(--muted)"></div>
+    <dl id="shDl"></dl>
+    <div class="row">
+      <a class="btn primary" href="https://www.knps.or.kr/front/portal/safe/acsCtrList.do?menuNo=8000340" target="_blank" rel="noopener">탐방로 통제정보 보기</a>
+      <label class="btn" for="zip2">지도 다시 불러오기</label><input id="zip2" type="file" accept=".zip,application/zip" class="hide">
+      <button class="btn danger" id="bClear">지도 지우기</button>
+    </div>
+    <div class="sos">위급할 때는 <b>119</b>에 전화하세요. 위치를 알릴 때는 아래 좌표를 불러주면 돼요.<div id="shCoord" style="margin-top:6px;font-weight:700;font-variant-numeric:tabular-nums"></div></div>
+    <div class="row" style="margin-top:14px"><button class="btn" id="bClose" style="margin-left:auto">닫기</button></div>
+  </div>
+</div>
+
+<style>
+#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 108px);transform:translateX(-50%);z-index:1300;background:rgba(23,35,28,.92);color:#fff;padding:10px 16px;border-radius:14px;font-size:15px;max-width:86vw;text-align:center;pointer-events:none}
+.me{position:relative}
+.me .cone{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0}
+.me .cone i{position:absolute;left:-26px;top:-60px;width:52px;height:60px;background:radial-gradient(ellipse at 50% 100%,rgba(26,115,232,.55),rgba(26,115,232,0) 70%);clip-path:polygon(50% 100%,0 0,100% 0)}
+.me b{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--gps);border:3.5px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.4)}
+.me.stale b{background:#8d968f}
+.pin{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--trail);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4)}
+.leaflet-popup-content{font:15px/1.4 inherit;margin:10px 14px}
+</style>
+<div id="toast" class="hide"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/fflate.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
