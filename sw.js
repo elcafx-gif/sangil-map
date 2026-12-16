@@ -1,4 +1,4 @@
-const CACHE = 'sangil-shell-v1';
+const CACHE = 'sangil-shell-v2';
 const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/fflate.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

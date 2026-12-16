@@ -98,10 +98,11 @@ function showWelcome() {
 
 /* ---------- map ---------- */
 let map, man, baseLayer, overlays = [], meMarker, accCircle, tapPin;
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const IdbLayer = L.GridLayer.extend({
   _initTile(tile) {
     L.GridLayer.prototype._initTile.call(this, tile);
-    const s = this.getTileSize();               // 1px overlap hides hairline seams between scaled tiles
+    const s = this.getTileSize();               // 1px overlap (with normal blending) hides hairline seams
     tile.style.width = (s.x + 1) + 'px'; tile.style.height = (s.y + 1) + 'px';
   },
   createTile(coords, done) {
@@ -109,12 +110,12 @@ const IdbLayer = L.GridLayer.extend({
     img.alt = ''; img.setAttribute('role', 'presentation');
     const key = `${this.options.layerId}/${coords.z}/${coords.x}/${coords.y}`;
     idbGet('tiles', key).then(data => {
-      if (!data) { done(null, img); return; }
+      if (!data) { img.src = BLANK; img.style.visibility = 'hidden'; done(null, img); return; }
       const url = URL.createObjectURL(new Blob([data], { type: 'image/webp' }));
       img.onload = () => { URL.revokeObjectURL(url); done(null, img); };
       img.onerror = () => { URL.revokeObjectURL(url); done(null, img); };
       img.src = url;
-    }).catch(err => done(err, img));
+    }).catch(err => { img.style.visibility = 'hidden'; done(err, img); });
     return img;
   }
 });
